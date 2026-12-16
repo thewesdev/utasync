@@ -13,6 +13,7 @@ from whisper import Whisper, available_models, load_model
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DOWNLOADS = ROOT / "downloads"
+PLAYLISTS = DOWNLOADS / "playlists"
 VOCALS = ROOT / "vocals"
 
 def parse_args() -> Namespace:
@@ -65,10 +66,10 @@ def get_model() -> Whisper:
     return load_model("small", device="cpu")
 
 def process_music(info: Any) -> None:
-    Path(ROOT / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    Path(DOWNLOADS / info["id"] / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def process_playlist(info: Any) -> None:
-    Path(ROOT / "playlist.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    Path(PLAYLISTS / f"{info["id"]}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def main() -> None:
     args = parse_args()
