@@ -14,6 +14,7 @@ from whisper import Whisper, available_models, load_model
 ROOT = Path(__file__).resolve().parent.parent.parent
 DOWNLOADS = ROOT / "downloads"
 VOCALS = ROOT / "vocals"
+TRANSCRIBES = ROOT / "transcribes"
 
 def parse_args() -> Namespace:
     parser: ArgumentParser = ArgumentParser()
@@ -69,13 +70,48 @@ def get_ydl_options(output: Path, timestamp: datetime, browser: str, cookies: bo
 def get_model() -> Whisper:
     return load_model("small", device="cpu")
 
-def process_music(info: Any) -> None:
-    pass
+def separate_vocals(path: Path, id: str):
+    demucs.separate.main([
+        "-d", "cpu",
+        "-n", "htdemucs",
+        "--two-stems", "vocals",
+        "--out", str(VOCALS / id),
+        str(path)
+    ])
+
+    return VOCALS / id / "htdemucs" / path.stem / "vocals.wav"
+
+def transcribe_music(path: Path, model: Whisper, id: str):
+    result = model.transcribe(
+        str(path),
+        task="transcribe",
+        language="ja",
+        fp16=False,
+        verbose=True
+    )
+
+    lyrics = Path(TRANSCRIBES / id / "lyrics.json")
+
+    lyrics.write_text(json.dumps(result), encoding="utf-8")
+
+    return lyrics
+
+def process_music(output_path: Path, info: Any, model: Whisper) -> None:
+    music_path: Path = output_path / "musics" / info["id"]
+    music = next(music_path.glob("*.wav"))
+
+    id = info["id"]
+
+    vocal_path = separate_vocals(music, id)
+    transcribe_music(vocal_path, model, id)
 
 def process_playlist(info: Any) -> None:
     pass
 
 def main() -> None:
+    VOCALS.mkdir(parents=True, exist_ok=True)
+    TRANSCRIBES.mkdir(parents=True, exist_ok=True)
+
     args = parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -85,51 +121,8 @@ def main() -> None:
     with YoutubeDL(options) as ydl:
         info = ydl.extract_info(args.url, download=True)
 
+    model = get_model()
     if not args.playlist:
-        process_music(info)
+        process_music(args.output, info, model)
     else:
         process_playlist(info)
-
-    #TODO: implement search in .wav's with id
-    files = list(args.output.glob("*.wav"))
-
-    #TODO: modify function for delete old musics only
-    for file in files:
-        splits = file.name.split(".")
-        id = splits[1]
-
-        audios = list(args.output.glob(f"*.{id}.*"))
-        audios.sort(key=lambda audio: datetime.strptime(audio.name.split(".")[0], "%d_%m_%Y_%H_%M_%S"), reverse=True)
-
-        # audio: Path = audios[0]
-
-        # demucs.separate.main([
-        #     "-d", "cpu",
-        #     "-n", "htdemucs",
-        #     "--two-stems", "vocals",
-        #     "--out", str(VOCALS),
-        #     str(audio)
-        # ])
-
-        # vocals_path = (VOCALS / "htdemucs" / audio.stem / "vocals.wav")
-
-        # start = perf_counter()
-
-        # result = model.transcribe(
-        #     str(vocals_path),
-        #     task="transcribe",
-        #     language="ja",
-        #     fp16=False,
-        #     verbose=True
-        # )
-
-        # elapsed = perf_counter() - start
-
-        # print("\n---- TRANSCRIPTION ----")
-        # print(result["text"])
-        # print("\n---- TRANSCRIPTION ----")
-        # print(f"time: {elapsed}")
-
-        # output_path = Path(ROOT / "lyrics.json")
-        # output_path.write_text(json.dumps(result), encoding="utf-8")
-    
