@@ -13,7 +13,6 @@ from whisper import Whisper, available_models, load_model
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DOWNLOADS = ROOT / "downloads"
-PLAYLISTS = DOWNLOADS / "playlists"
 VOCALS = ROOT / "vocals"
 
 def parse_args() -> Namespace:
@@ -40,12 +39,17 @@ def parse_args() -> Namespace:
 def get_ydl_options(output: Path, timestamp: datetime, browser: str, cookies: bool, playlist: bool) -> Any:
     options = {
         "format": "bestaudio/best",
-        "outtmpl": str(output / "%(id)s" / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(title)s.%(ext)s"),
+        "outtmpl": {
+            "default": str(output / "musics" / "%(id)s" / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(title)s.%(ext)s"),
+            "pl_infojson": str(output / "playlists" / "%(id)s" / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(ext)s")
+        },
         "noplaylist": not playlist,
         "sleep_interval_requests": 1,
         "sleep_interval": 2,
         "max_sleep_interval": 4,
         "download_archive": str(output / "downloaded.txt"),
+        "writeinfojson": True,
+        "lazy_playlist": True,
         "js_runtimes": {
             "node": {},
         },
@@ -66,10 +70,10 @@ def get_model() -> Whisper:
     return load_model("small", device="cpu")
 
 def process_music(info: Any) -> None:
-    Path(DOWNLOADS / info["id"] / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    pass
 
 def process_playlist(info: Any) -> None:
-    Path(PLAYLISTS / f"{info["id"]}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    pass
 
 def main() -> None:
     args = parse_args()
