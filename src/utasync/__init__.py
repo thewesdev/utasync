@@ -56,8 +56,9 @@ def process_playlist(info: Any) -> None:
 
 def main() -> None:
     args = parse_args()
-    now = datetime.now()
+    args.output.mkdir(parents=True, exist_ok=True)
 
+    now = datetime.now()
     options = get_ydl_options(args.output, now, args.playlist)
     # model = get_model()
 
