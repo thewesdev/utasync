@@ -20,7 +20,14 @@ def parse_args() -> Namespace:
 
     parser.add_argument("--url", required=True, help="youtube url for japanese music")
     parser.add_argument("--output", type=Path, default=Path(DOWNLOADS), help="output directory")
+    parser.add_argument(
+        "--browser",
+        choices=("brave", "chrome", "chromium", "edge", "firefox", "opera", "safari", "vivaldi", "whale"),
+        default="brave",
+        help="browser to read cookies from (used only with --cookies)",
+    )
 
+    parser.add_argument("--cookies", action="store_true", help="use cookies from a browser")
     parser.add_argument("--playlist", action="store_true", help="download the entire playlist")
     parser.add_argument("--whisper", action="store_true", help="use whisper to transcribe lyrics")
     
@@ -29,8 +36,8 @@ def parse_args() -> Namespace:
 
     return parser.parse_args()
 
-def get_ydl_options(output: Path, timestamp: datetime, playlist: bool) -> Any:
-    return {
+def get_ydl_options(output: Path, timestamp: datetime, browser: str, cookies: bool, playlist: bool) -> Any:
+    options = {
         "format": "bestaudio/best",
         "outtmpl": str(output / "%(id)s" / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(title)s.%(ext)s"),
         "noplaylist": not playlist,
@@ -49,6 +56,11 @@ def get_ydl_options(output: Path, timestamp: datetime, playlist: bool) -> Any:
         ],
     }
 
+    if cookies:
+        options["cookiesfrombrowser"] = (browser,)
+
+    return options
+
 def get_model() -> Whisper:
     return load_model("small", device="cpu")
 
@@ -63,10 +75,10 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
 
     now = datetime.now()
-    options = get_ydl_options(args.output, now, args.playlist)
+    options = get_ydl_options(output=args.output, timestamp=now, playlist=args.playlist, cookies=args.cookies, browser=args.browser)
 
     with YoutubeDL(options) as ydl:
-        info = ydl.extract_info(args.url, download=False)
+        info = ydl.extract_info(args.url, download=True)
 
     if not args.playlist:
         process_music(info)
@@ -83,11 +95,8 @@ def main() -> None:
 
         audios = list(args.output.glob(f"*.{id}.*"))
         audios.sort(key=lambda audio: datetime.strptime(audio.name.split(".")[0], "%d_%m_%Y_%H_%M_%S"), reverse=True)
-        
-        for old in audios[1:]:
-            old.unlink()
 
-        audio: Path = audios[0]
+        # audio: Path = audios[0]
 
         # demucs.separate.main([
         #     "-d", "cpu",
