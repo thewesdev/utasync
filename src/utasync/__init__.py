@@ -32,7 +32,7 @@ def parse_args() -> Namespace:
 def get_ydl_options(output: Path, timestamp: datetime, playlist: bool) -> Any:
     return {
         "format": "bestaudio/best",
-        "outtmpl": str(output / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(id)s.%(title)s.%(ext)s"),
+        "outtmpl": str(output / "%(id)s" / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(title)s.%(ext)s"),
         "noplaylist": not playlist,
         "sleep_interval_requests": 1,
         "sleep_interval": 2,
@@ -64,7 +64,6 @@ def main() -> None:
 
     now = datetime.now()
     options = get_ydl_options(args.output, now, args.playlist)
-    # model = get_model()
 
     with YoutubeDL(options) as ydl:
         info = ydl.extract_info(args.url, download=False)
