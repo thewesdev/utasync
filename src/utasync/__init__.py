@@ -50,17 +50,18 @@ def get_model() -> Whisper:
 
 def main() -> None:
     args = parse_args()
-
     now = datetime.now()
 
     options = get_ydl_options(args.output, now, args.playlist)
     model = get_model()
 
-    info: dict = {}
-    #TODO: extract info of musics
     with YoutubeDL(options) as ydl:
-        ydl.extract_info(args.url, True)
-        ydl.download([args.url])
+        info = ydl.extract_info(args.url, download=False)
+
+    if not args.playlist:
+        Path(ROOT / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        Path(ROOT / "playlist.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
     #TODO: implement search in .wav's with id
     files = list(args.output.glob("*.wav"))
