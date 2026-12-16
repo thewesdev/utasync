@@ -34,6 +34,10 @@ def get_ydl_options(output: Path, timestamp: datetime, playlist: bool) -> Any:
         "format": "bestaudio/best",
         "outtmpl": str(output / f"{timestamp.strftime("%d_%m_%Y_%H_%M_%S")}.%(id)s.%(title)s.%(ext)s"),
         "noplaylist": not playlist,
+        "sleep_interval_requests": 1,
+        "sleep_interval": 2,
+        "max_sleep_interval": 4,
+        "download_archive": str(output / "downloaded.txt"),
         "js_runtimes": {
             "node": {},
         },
