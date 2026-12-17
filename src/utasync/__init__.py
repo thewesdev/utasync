@@ -90,15 +90,19 @@ def transcribe_music(path: Path, model: Whisper, id: str):
         verbose=True
     )
 
-    lyrics = Path(TRANSCRIBES / id / "lyrics.json")
+    lyrics_path = Path(TRANSCRIBES / id)
+    lyrics_path.mkdir(parents=True, exist_ok=True)
 
-    lyrics.write_text(json.dumps(result), encoding="utf-8")
+    lyrics = lyrics_path / "lyrics.json"
+    lyrics.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
     return lyrics
 
 def process_music(output_path: Path, info: Any, model: Whisper) -> None:
     music_path: Path = output_path / "musics" / info["id"]
     music = next(music_path.glob("*.wav"))
+    if not music:
+        raise FileNotFoundError(f"No downloaded WAV file found for video {info['id']} in {music_path}")
 
     id = info["id"]
 
@@ -120,6 +124,11 @@ def main() -> None:
 
     with YoutubeDL(options) as ydl:
         info = ydl.extract_info(args.url, download=True)
+        if info is None:
+            ydl.archive.clear()
+            info = ydl.extract_info(args.url, download=False)
+        if info is None:
+            raise RuntimeError("yt-dlp did not return video information")
 
     model = get_model()
     if not args.playlist:
