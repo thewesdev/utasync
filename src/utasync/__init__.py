@@ -21,20 +21,39 @@ TRANSCRIBES = ROOT / "transcribes"
 def parse_args() -> Namespace:
     parser: ArgumentParser = ArgumentParser()
 
-    parser.add_argument("--url", required=True, help="youtube url for japanese music")
+    parser.add_argument("--url", type=str, required=True, help="youtube url for japanese music")
     parser.add_argument("--output", type=Path, default=Path(DOWNLOADS), help="output directory")
+    parser.add_argument("--device", type=str, choices=("cuda", "cpu"), default="cuda", help="device used for model inference")
     parser.add_argument(
         "--browser",
+        type=str,
         choices=("brave", "chrome", "chromium", "edge", "firefox", "opera", "safari", "vivaldi", "whale"),
         default="brave",
         help="browser to read cookies from (used only with --cookies)",
     )
+    parser.add_argument(
+        "--model",
+        type=str,
+        choices=(
+            "tiny.en", "tiny",
+            "base.en", "base",
+            "small.en", "small",
+            "medium.en", "medium",
+            "large-v1", "large-v2",
+            "large-v3", "large",
+            "large-v3-turbo", "turbo"
+        ),
+        default="large",
+        help="set model of whisper"
+    )
 
-    parser.add_argument("--cookies", action="store_true", help="use cookies from a browser")
-    parser.add_argument("--playlist", action="store_true", help="download the entire playlist")
-    parser.add_argument("--whisper", action="store_true", help="use whisper to transcribe lyrics")
-    parser.add_argument("--debug", action="store_true", help="run diagnostic routines and save their results for inspection")
-    
+    parser.add_argument("--cookies", action="store_true", default=False, help="use cookies from a browser")
+    parser.add_argument("--playlist", action="store_true", default=False, help="download the entire playlist")
+    parser.add_argument("--demucs", action="store_true", default=False, help="use demucs to separe vocals of music")
+    # parser.add_argument("--whisper", action="store_true", default=False, help="use whisper to transcribe lyrics")
+    # parser.add_argument("--romaji-asr", action="store_true", default=True, help="use romajiasr to transcribe lyrics")
+    parser.add_argument("--debug", action="store_true", default=False, help="run diagnostic routines and save their results for inspection")
+
     #TODO: implement --persist arg
     # parser.add_argument("--persist", action="store_true", help="persist downloaded audio to disk")
 
@@ -74,11 +93,11 @@ def get_ydl_options(output: Path, timestamp: datetime, browser: str, cookies: bo
 
     return options
 
-def get_model() -> Whisper:
-    return load_model("small", device="cpu")
+def get_model(model: str, device: str) -> Whisper:
+    return load_model(model, device)
 
 def separate_vocals(path: Path, id: str, debug: bool):
-    separator = Separator(model="htdemucs", device="cpu", progress=True if debug else False)
+    separator = Separator(model="htdemucs", device="cpu", progress=debug)
     _, stems = separator.separate_audio_file(path)
 
     if debug:
@@ -108,7 +127,7 @@ def transcribe_music(path: Path, model: Whisper, output_file: Path, debug: bool)
 
     return output_file
 
-def process_music(output_path: Path, id: str, model: Whisper, debug: bool) -> None:
+def process_music(output_path: Path, id: str, model: Whisper, debug: bool, demucs: bool) -> None:
     music_path: Path = output_path / "musics" / id
     music_files = list(music_path.glob("*.wav"))
 
@@ -119,30 +138,37 @@ def process_music(output_path: Path, id: str, model: Whisper, debug: bool) -> No
 
     music = music_files[0]
 
-    vocal_path = separate_vocals(music, id, debug)
+    vocal_path = Path()
+    if demucs:
+        vocal_path = separate_vocals(music, id, debug)
 
     if debug:
         debug_dir = DEBUG / id
         debug_dir.mkdir(parents=True, exist_ok=True)
 
-        transcribe_music(vocal_path, model, debug_dir / "vocals.json", debug)
+        if demucs:
+            transcribe_music(vocal_path, model, debug_dir / "vocals.json", debug)
         transcribe_music(music, model, debug_dir / "original.json", debug)
     else:
-        transcribe_music(vocal_path, model, TRANSCRIBES / id / "lyrics.json" , debug)
+        if demucs:
+            transcribe_music(vocal_path, model, TRANSCRIBES / id / "lyrics.json" , debug)
+        else:
+            transcribe_music(music, model, TRANSCRIBES / id / "lyrics.json", debug)
 
-def process_playlist(info: Any) -> None:
-    pass
+# def process_playlist(info: Any) -> None:
+#     pass
 
 def main() -> None:
-    VOCALS.mkdir(parents=True, exist_ok=True)
     TRANSCRIBES.mkdir(parents=True, exist_ok=True)
 
     args = parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
+    if args.demucs:
+        VOCALS.mkdir(parents=True, exist_ok=True)
     if args.debug:
         DEBUG.mkdir(parents=True, exist_ok=True)
-    
+
     now = datetime.now()
     options = get_ydl_options(
         output=args.output,
@@ -161,8 +187,8 @@ def main() -> None:
         if info is None:
             raise RuntimeError("yt-dlp did not return video information")
 
-    model = get_model()
+    model = get_model(args.model, args.device)
     if not args.playlist:
-        process_music(args.output, info["id"], model, args.debug)
-    else:
-        process_playlist(info)
+        process_music(args.output, info["id"], model, args.debug, args.demucs)
+    # else:
+    #     process_playlist(info)
