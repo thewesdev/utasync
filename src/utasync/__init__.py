@@ -1,16 +1,13 @@
-import os
-from typing import Any
+import json
+from argparse import ArgumentParser, Namespace
 from datetime import datetime
 from pathlib import Path
-from argparse import ArgumentParser, Namespace
-from tempfile import TemporaryDirectory
-from time import perf_counter
-import json
+from typing import Any
 
-from yt_dlp import YoutubeDL
 from demucs.api import Separator
 from demucs.audio import save_audio
-from whisper import Whisper, available_models, load_model
+from whisper import Whisper, load_model
+from yt_dlp import YoutubeDL
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DEBUG = ROOT / "debug"
